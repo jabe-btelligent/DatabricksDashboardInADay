@@ -1,0 +1,38 @@
+# Bronze models: descriptions become table comments (persist_docs in dbt_project.yml).
+
+models:
+  - name: crm_customers
+    description: 'Raw CRM customer extract. Contains several versions (history rows) per customer.'
+
+  - name: crm_loyalty_cards
+    description: 'Raw loyalty program cards. A customer can have more than one card over time.'
+
+  - name: erp_product_categories
+    description: 'Raw product category tree (parent/child).'
+
+  - name: erp_product_prices
+    description: 'Raw product price history: each row is valid from valid_from until the next price change.'
+
+  - name: erp_products
+    description: 'Raw product master data with coded attributes (channel, status, tax class).'
+
+  - name: erp_stores
+    description: 'Raw store master data (cafés and online shop).'
+
+  - name: hr_employees
+    description: 'Raw employee list incl. the manager of every employee (org chart).'
+
+  - name: pos_transaction_lines
+    description: 'Raw POS receipt lines: one row per product on a café receipt.'
+
+  - name: pos_transactions
+    description: 'Raw POS transaction headers: one row per café receipt, including voided receipts.'
+
+  - name: ref_public_holidays
+    description: 'German public holidays that apply in all federal states (Bundesländer).'
+
+  - name: web_accounts
+    description: 'Raw web shop customer accounts.'
+
+  - name: web_orders
+    description: 'Raw web shop orders as nested JSON: one document per order with an array of items.'

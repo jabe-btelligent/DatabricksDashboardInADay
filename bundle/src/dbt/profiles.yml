@@ -1,0 +1,15 @@
+# Connection used by the job (Databricks dbt task). Databricks provides the workspace host and a
+# token of the job's "Run as" principal in DBT_HOST and DBT_ACCESS_TOKEN; the job passes
+# catalog and warehouse_id with --vars.
+# Running dbt on your laptop? Set DBT_HOST and DBT_ACCESS_TOKEN (a personal access token) and
+# pass --vars '{warehouse_id: <id of your SQL warehouse>}'.
+sunny_bay:
+  target: databricks
+  outputs:
+    databricks:
+      type: databricks
+      host: "{{ env_var('DBT_HOST') }}"
+      http_path: "/sql/1.0/warehouses/{{ var('warehouse_id') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      catalog: "{{ var('catalog', 'sunny_bay_germany') }}"
+      schema: gold            # default only – every folder sets its own schema

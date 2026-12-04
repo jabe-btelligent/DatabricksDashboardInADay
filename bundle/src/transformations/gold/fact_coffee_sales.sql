@@ -7,7 +7,7 @@
 
 CREATE OR REFRESH MATERIALIZED VIEW gold.${prefix}fact_coffee_sales
 COMMENT 'Sales fact: one row per order line (café receipts and online orders), amounts in EUR.'
-CLUSTER BY (store_key, date_key)
+CLUSTER BY AUTO     -- automatic liquid clustering; manual alternative: CLUSTER BY (store_key, date_key)
 AS
 WITH web_customer AS (
     SELECT web_account_id, customer_id

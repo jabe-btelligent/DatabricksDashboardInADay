@@ -139,7 +139,7 @@ LEFT JOIN staff AS st
 
 CREATE OR REFRESH MATERIALIZED VIEW gold.${prefix}fact_coffee_sales
 COMMENT 'Sales fact: one row per order line (café receipts and online orders), amounts in EUR.'
-CLUSTER BY (store_key, date_key)
+CLUSTER BY AUTO     -- automatic liquid clustering; manual alternative: CLUSTER BY (store_key, date_key)
 AS
 WITH web_customer AS (
     SELECT web_account_id, customer_id
@@ -229,7 +229,9 @@ store_orders AS (
     GROUP BY customer_key, store_key
 ),
 favourite_store AS (
-    SELECT customer_key, MAX_BY(store_key, orders) AS favourite_store_key
+    -- most orders wins; on a tie the higher store key wins (STRUCT values compare field by
+    -- field). Without the tie-break MAX_BY may return a different store on every run.
+    SELECT customer_key, MAX_BY(store_key, STRUCT(orders, store_key)) AS favourite_store_key
     FROM store_orders
     GROUP BY customer_key
 )

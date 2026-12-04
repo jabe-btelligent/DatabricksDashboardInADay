@@ -1,0 +1,93 @@
+# Gold models: descriptions, tests and the contract of the fact table.
+# Data tests return the violating rows; dbt build fails when a test finds any.
+
+models:
+  - name: dim_customer
+    columns:
+      - name: customer_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_date
+    description: 'Calendar dimension: one row per day covering all years with sales, incl. German public holidays.'
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_product
+    description: 'Product dimension with flattened category hierarchy and current list price / cost (EUR).'
+    columns:
+      - name: product_key
+        data_tests:
+          - unique
+          - not_null
+      - name: vat_rate
+        data_tests:
+          - accepted_values:
+              arguments: {values: [0.07, 0.19], quote: false}
+
+  - name: dim_store
+    description: 'Store dimension: five cafés in German cities and the online shop, incl. manager and head count.'
+    columns:
+      - name: store_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fact_coffee_sales
+    description: 'Sales fact: one row per order line (café receipts and online orders), amounts in EUR.'
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        name: fact_coffee_sales_dbt_pk
+        columns: [order_id, order_line_no]
+    columns:
+      - name: date_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: store_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_key}
+      - name: product_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_key}
+      - name: customer_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: order_id
+        data_type: string
+        constraints:
+          - type: not_null
+      - name: order_line_no
+        data_type: int
+        constraints:
+          - type: not_null
+      - name: sales_channel
+        data_type: string
+      - name: payment_method
+        data_type: string
+      - name: quantity_sold
+        data_type: int
+      - name: gross_revenue_eur
+        data_type: decimal(23,2)
+      - name: net_revenue_eur
+        data_type: decimal(26,2)
+      - name: vat_eur
+        data_type: decimal(27,2)
+      - name: discount_eur
+        data_type: decimal(12,2)
+      - name: cost_of_goods_eur
+        data_type: decimal(22,2)
