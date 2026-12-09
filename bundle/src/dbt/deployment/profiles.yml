@@ -1,0 +1,10 @@
+sunny_bay:
+  target: databricks
+  outputs:
+    databricks:
+      type: databricks
+      host: "{{ env_var('DBT_HOST') }}"
+      http_path: "/sql/1.0/warehouses/{{ var('warehouse_id') }}"
+      token: "{{ env_var('DBT_ACCESS_TOKEN') }}"
+      catalog: "{{ var('catalog', 'sunny_bay_germany') }}"
+      schema: gold            # default only – every folder sets its own schema

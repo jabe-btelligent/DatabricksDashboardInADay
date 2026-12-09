@@ -8,17 +8,33 @@
 -- dbt variant – materialization: table, full rebuild (default of the gold folder in dbt_project.yml).
 --   Dashboards read the dimensions all the time, so they are stored as tables.
 
-WITH current_price AS (
+WITH product_price AS (
+    SELECT *
+    FROM {{ ref('product_price') }}
+),
+sales_order_line AS (
+    SELECT *
+    FROM {{ ref('sales_order_line') }}
+),
+product AS (
+    SELECT *
+    FROM {{ ref('product') }}
+),
+product_category AS (
+    SELECT *
+    FROM {{ ref('product_category') }}
+),
+current_price AS (
     SELECT
         product_id,
         MAX_BY(list_price_eur, valid_from)    AS list_price_eur,
         MAX_BY(cost_of_goods_eur, valid_from) AS cost_of_goods_eur
-    FROM {{ ref('product_price') }}
+    FROM product_price
     GROUP BY product_id
 ),
 sold_products AS (
     SELECT DISTINCT product_id
-    FROM {{ ref('sales_order_line') }}
+    FROM sales_order_line
 )
 SELECT
     p.product_id                  AS product_key,
@@ -35,10 +51,10 @@ SELECT
     cp.list_price_eur,
     cp.cost_of_goods_eur,
     s.product_id IS NOT NULL      AS has_sales
-FROM {{ ref('product') }} AS p
-INNER JOIN {{ ref('product_category') }} AS sub
+FROM product AS p
+INNER JOIN product_category AS sub
     ON p.category_id = sub.category_id
-INNER JOIN {{ ref('product_category') }} AS cat
+INNER JOIN product_category AS cat
     ON sub.parent_category_id = cat.category_id
 LEFT JOIN current_price AS cp
     ON p.product_id = cp.product_id

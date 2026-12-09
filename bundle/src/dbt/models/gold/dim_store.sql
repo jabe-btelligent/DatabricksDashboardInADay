@@ -5,9 +5,17 @@
 -- dbt variant – materialization: table, full rebuild (default of the gold folder in dbt_project.yml).
 --   Dashboards read the dimensions all the time, so they are stored as tables.
 
-WITH staff AS (
-    SELECT store_id, COUNT(*) AS num_employees
+WITH employee AS (
+    SELECT *
     FROM {{ ref('employee') }}
+),
+store AS (
+    SELECT *
+    FROM {{ ref('store') }}
+),
+staff AS (
+    SELECT store_id, COUNT(*) AS num_employees
+    FROM employee
     WHERE store_id IS NOT NULL
     GROUP BY store_id
 )
@@ -32,8 +40,8 @@ SELECT
     s.postal_code,
     s.latitude,
     s.longitude
-FROM {{ ref('store') }} AS s
-LEFT JOIN {{ ref('employee') }} AS m
+FROM store AS s
+LEFT JOIN employee AS m
     ON s.manager_employee_id = m.employee_id
 LEFT JOIN staff AS st
     ON s.store_id = st.store_id

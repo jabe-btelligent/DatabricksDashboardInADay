@@ -1,0 +1,41 @@
+# The contract fixes column names, types and constraints – dbt refuses to build the model
+# when its query returns something else (step 1 of the plain SQL MERGE file).
+
+models:
+  - name: sales_order
+    description: 'Completed sales orders of all channels (café receipts and online orders), one row per order.'
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        name: sales_order_dbt_pk
+        columns: [order_id]
+    columns:
+      - name: order_id
+        data_type: string
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: sales_channel
+        data_type: string
+      - name: store_id
+        data_type: int
+      - name: order_ts
+        data_type: timestamp
+      - name: order_date
+        data_type: date
+      - name: loyalty_card_no
+        data_type: string
+      - name: web_account_id
+        data_type: int
+      - name: payment_method
+        data_type: string
+      - name: cashier_id
+        data_type: int
+      - name: voucher_code
+        data_type: string
+      - name: ship_to_city
+        data_type: string

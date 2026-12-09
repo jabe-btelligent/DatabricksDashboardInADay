@@ -6,7 +6,6 @@ profile: sunny_bay
 
 model-paths: ["models"]
 macro-paths: ["macros"]
-test-paths: ["tests"]
 
 clean-targets: ["target", "logs", "dbt_packages"]
 
@@ -16,7 +15,8 @@ vars:
   raw_path: /Volumes/sunny_bay_germany/bronze/raw/
 
 # Materializations per folder. Models with a different materialization override it in their
-# config block (silver/customer: table; sales_order, sales_order_line, fact_coffee_sales: incremental).
+# config block (silver/customer: table; sales_order, sales_order_line, fact_coffee_sales,
+# fact_coffee_sales_daily: incremental).
 models:
   sunny_bay:
     +persist_docs:

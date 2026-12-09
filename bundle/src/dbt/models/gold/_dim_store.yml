@@ -1,0 +1,8 @@
+models:
+  - name: dim_store
+    description: 'Store dimension: five cafés in German cities and the online shop, incl. manager and head count.'
+    columns:
+      - name: store_key
+        data_tests:
+          - unique
+          - not_null

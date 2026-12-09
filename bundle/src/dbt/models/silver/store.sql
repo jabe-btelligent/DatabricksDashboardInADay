@@ -4,6 +4,10 @@
 -- dbt variant – materialization: view (default of the silver folder in dbt_project.yml).
 --   Small master data: a view stores nothing and is always up to date.
 
+WITH erp_stores AS (
+    SELECT *
+    FROM {{ ref('erp_stores') }}
+)
 SELECT
     CAST(store_id AS INT)               AS store_id,
     store_name,
@@ -25,4 +29,4 @@ SELECT
     street_address,
     CAST(latitude AS DOUBLE)            AS latitude,
     CAST(longitude AS DOUBLE)           AS longitude
-FROM {{ ref('erp_stores') }}
+FROM erp_stores

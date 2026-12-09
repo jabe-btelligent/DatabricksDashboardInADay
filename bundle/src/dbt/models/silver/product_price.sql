@@ -6,13 +6,17 @@
 -- dbt variant – materialization: view (default of the silver folder in dbt_project.yml).
 --   Small master data: a view stores nothing and is always up to date.
 
-WITH prices AS (
+WITH erp_product_prices AS (
+    SELECT *
+    FROM {{ ref('erp_product_prices') }}
+),
+prices AS (
     SELECT
         CAST(product_id AS INT)                  AS product_id,
         CAST(valid_from AS DATE)                 AS valid_from,
         CAST(list_price_eur AS DECIMAL(10, 2))   AS list_price_eur,
         CAST(cost_of_goods_eur AS DECIMAL(10, 2)) AS cost_of_goods_eur
-    FROM {{ ref('erp_product_prices') }}
+    FROM erp_product_prices
 )
 SELECT
     product_id,

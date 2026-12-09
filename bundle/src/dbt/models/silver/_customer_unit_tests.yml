@@ -1,0 +1,27 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+
+unit_tests:
+  - name: customer_keeps_latest_crm_version_and_matches_web_accounts_on_email
+    description: >-
+      Anna has two CRM versions (she moved from Hamburg to Berlin) and a web shop account whose
+      e-mail differs only in case and spaces: she becomes ONE customer with the latest CRM data,
+      the web shop's newsletter flag and the earlier of both registration dates. Ben exists only
+      in the CRM (unknown gender code), Carla only in the web shop – she keeps her account id as
+      customer id.
+    model: customer
+    given:
+      - input: ref('crm_customers')
+        rows:
+          - {customer_id: 1001, first_name: 'Anna', last_name: 'Schmidt', email: ' Anna.Schmidt@Example.com ', gender_code: 'F', home_store_id: 1, city: 'Hamburg', is_home_barista: 'N', created_at: '2021-03-01 10:00:00', updated_at: '2021-03-01 10:00:00'}
+          - {customer_id: 1001, first_name: 'Anna', last_name: 'Schmidt', email: ' Anna.Schmidt@Example.com ', gender_code: 'F', home_store_id: 2, city: 'Berlin', is_home_barista: 'Y', created_at: '2021-03-01 10:00:00', updated_at: '2024-06-01 09:00:00'}
+          - {customer_id: 1002, first_name: 'Ben', last_name: 'Weber', email: 'ben.weber@example.com', gender_code: 'X', home_store_id: 3, city: 'Köln', is_home_barista: 'N', created_at: '2022-01-10 08:00:00', updated_at: '2022-01-10 08:00:00'}
+      - input: ref('web_accounts')
+        rows:
+          - {account_id: 7, email: 'anna.schmidt@example.com', first_name: 'Anna', last_name: 'Schmidt', city: 'Berlin', created_at: '2020-11-20 18:30:00', newsletter_opt_in: true}
+          - {account_id: 8, email: 'carla.neumann@example.com', first_name: 'Carla', last_name: 'Neumann', city: 'München', created_at: '2023-05-05 12:00:00', newsletter_opt_in: false}
+    expect:
+      rows:
+        - {customer_id: 1001, crm_customer_id: 1001, web_account_id: 7, email: 'anna.schmidt@example.com', gender: 'Female', home_store_id: 2, city: 'Berlin', is_home_barista: true, newsletter_opt_in: true, registered_at: '2020-11-20 18:30:00', source_systems: 'CRM + Webshop'}
+        - {customer_id: 1002, crm_customer_id: 1002, web_account_id: null, email: 'ben.weber@example.com', gender: 'Unknown', home_store_id: 3, city: 'Köln', is_home_barista: false, newsletter_opt_in: false, registered_at: '2022-01-10 08:00:00', source_systems: 'CRM'}
+        - {customer_id: 8, crm_customer_id: null, web_account_id: 8, email: 'carla.neumann@example.com', gender: 'Unknown', home_store_id: null, city: 'München', is_home_barista: false, newsletter_opt_in: false, registered_at: '2023-05-05 12:00:00', source_systems: 'Webshop'}

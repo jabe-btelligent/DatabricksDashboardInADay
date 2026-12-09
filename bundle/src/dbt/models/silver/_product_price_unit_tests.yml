@@ -1,0 +1,23 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+
+unit_tests:
+  - name: product_price_derives_validity_ranges
+    description: >-
+      Each price is valid until the day before the next price starts (LEAD); the last price
+      of a product stays open (valid_to NULL) and is the current one. The price change on
+      2024-03-01 checks the date math in a leap year: the previous price ends on 2024-02-29.
+    model: product_price
+    given:
+      - input: ref('erp_product_prices')
+        rows:
+          - {product_id: 101, valid_from: '2013-04-02', list_price_eur: 2.40, cost_of_goods_eur: 0.40}
+          - {product_id: 101, valid_from: '2024-03-01', list_price_eur: 2.50, cost_of_goods_eur: 0.42}
+          - {product_id: 101, valid_from: '2025-09-01', list_price_eur: 2.60, cost_of_goods_eur: 0.45}
+          - {product_id: 9001, valid_from: '2019-01-01', list_price_eur: 14.90, cost_of_goods_eur: 6.10}
+    expect:
+      rows:
+        - {product_id: 101, valid_from: '2013-04-02', valid_to: '2024-02-29', is_current: false}
+        - {product_id: 101, valid_from: '2024-03-01', valid_to: '2025-08-31', is_current: false}
+        - {product_id: 101, valid_from: '2025-09-01', valid_to: null, is_current: true}
+        - {product_id: 9001, valid_from: '2019-01-01', valid_to: null, is_current: true}

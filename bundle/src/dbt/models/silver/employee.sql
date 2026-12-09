@@ -4,6 +4,10 @@
 -- dbt variant – materialization: view (default of the silver folder in dbt_project.yml).
 --   Small master data: a view stores nothing and is always up to date.
 
+WITH hr_employees AS (
+    SELECT *
+    FROM {{ ref('hr_employees') }}
+)
 SELECT
     CAST(employee_id AS INT)            AS employee_id,
     first_name,
@@ -13,4 +17,4 @@ SELECT
     CAST(store_id AS INT)               AS store_id,
     CAST(manager_id AS INT)             AS manager_id,
     CAST(hired_on AS DATE)              AS hired_on
-FROM {{ ref('hr_employees') }}
+FROM hr_employees

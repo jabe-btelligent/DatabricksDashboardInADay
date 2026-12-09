@@ -1,0 +1,3 @@
+models:
+  - name: crm_customers
+    description: 'Raw CRM customer extract. Contains several versions (history rows) per customer.'

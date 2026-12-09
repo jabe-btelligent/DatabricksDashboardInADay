@@ -5,6 +5,10 @@
 -- dbt variant – materialization: view (default of the silver folder in dbt_project.yml).
 --   Small master data: a view stores nothing and is always up to date.
 
+WITH crm_loyalty_cards AS (
+    SELECT *
+    FROM {{ ref('crm_loyalty_cards') }}
+)
 SELECT
     card_no,
     CAST(customer_id AS INT)                                              AS customer_id,
@@ -12,4 +16,4 @@ SELECT
     CAST(enrolled_on AS DATE)                                             AS enrolled_on,
     CAST(cancelled_on AS DATE)                                            AS cancelled_on,
     cancelled_on IS NULL                                                  AS is_active
-FROM {{ ref('crm_loyalty_cards') }}
+FROM crm_loyalty_cards

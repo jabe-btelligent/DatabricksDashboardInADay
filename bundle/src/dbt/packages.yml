@@ -1,0 +1,6 @@
+# dbt packages – install them with "dbt deps" (the job does this before the build).
+# dbt_utils provides generic data tests such as expression_is_true and
+# unique_combination_of_columns (used in models/*/_<model>.yml).
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.4.2

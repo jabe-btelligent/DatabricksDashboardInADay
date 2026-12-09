@@ -1,13 +1,15 @@
 # dbt variant of the Sunny Bay pipeline: a dbt Core 2 project (bundle/src/dbt) run by one dbt task.
 # Every object gets the suffix _dbt. dbt works out the run order itself from the ref() calls
 # in the models – compare with the 27 hand-wired tasks of the SQL variant.
+# The unit tests are not run here: they check the model logic and belong to development
+# (see bundle/src/dbt/README.md).
 # Run it on demand, after the setup job has generated the raw files.
 
 resources:
   jobs:
     sunny_bay_germany_dbt_job:
       name: "Sunny Bay Germany - dbt Variant"
-      description: "dbt Core 2 implementation of the Sunny Bay pipeline (objects with suffix _dbt): builds all models and runs their tests with dbt build."
+      description: "dbt Core 2 implementation of the Sunny Bay pipeline (objects with suffix _dbt): builds all models and runs their data tests."
       tags:
         project: sunny_bay_germany
       parameters:
@@ -26,8 +28,12 @@ resources:
           environment_key: dbt
           dbt_task:
             project_directory: ../src/dbt
-            profiles_directory: .   # bundle/src/dbt/profiles.yml
+            profiles_directory: deployment   # bundle/src/dbt/deployment/profiles.yml
             commands:
+              # Install the packages from packages.yml (dbt_utils, used by some data tests).
+              - dbt deps
+              # Build all models and run their data tests, in dependency order (without the unit tests).
               - >-
-                dbt build --vars '{"catalog": "{{job.parameters.catalog}}",
+                dbt build --exclude-resource-type unit_test
+                --vars '{"catalog": "{{job.parameters.catalog}}",
                 "raw_path": "{{job.parameters.raw_path}}", "warehouse_id": "${var.warehouse_id}"}'

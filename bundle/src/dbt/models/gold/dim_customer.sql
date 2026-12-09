@@ -9,9 +9,25 @@
 -- dbt variant – materialization: table, full rebuild (default of the gold folder in dbt_project.yml).
 --   Dashboards read the dimensions all the time, so they are stored as tables.
 
-WITH current_card AS (
-    SELECT customer_id, loyalty_tier, is_active
+WITH loyalty_card AS (
+    SELECT *
     FROM {{ ref('loyalty_card') }}
+),
+fact_coffee_sales AS (
+    SELECT *
+    FROM {{ ref('fact_coffee_sales') }}
+),
+dim_date AS (
+    SELECT *
+    FROM {{ ref('dim_date') }}
+),
+customer AS (
+    SELECT *
+    FROM {{ ref('customer') }}
+),
+current_card AS (
+    SELECT customer_id, loyalty_tier, is_active
+    FROM loyalty_card
     QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY is_active DESC, enrolled_on DESC) = 1
 ),
 sales AS (
@@ -22,15 +38,15 @@ sales AS (
         COUNT(DISTINCT f.order_id) FILTER (WHERE f.sales_channel = 'Online')   AS online_orders,
         MIN(d.date)                                                           AS first_purchase_date,
         MAX(d.date)                                                           AS last_purchase_date
-    FROM {{ ref('fact_coffee_sales') }} AS f
-    INNER JOIN {{ ref('dim_date') }} AS d
+    FROM fact_coffee_sales AS f
+    INNER JOIN dim_date AS d
         ON f.date_key = d.date_key
     WHERE f.customer_key <> -1
     GROUP BY f.customer_key
 ),
 store_orders AS (
     SELECT customer_key, store_key, COUNT(DISTINCT order_id) AS orders
-    FROM {{ ref('fact_coffee_sales') }}
+    FROM fact_coffee_sales
     WHERE customer_key <> -1
     GROUP BY customer_key, store_key
 ),
@@ -66,7 +82,7 @@ SELECT
     s.last_purchase_date,
     COALESCE(s.total_orders, 0)                          AS total_orders,
     fs.favourite_store_key
-FROM {{ ref('customer') }} AS c
+FROM customer AS c
 LEFT JOIN current_card AS cc
     ON c.customer_id = cc.customer_id
 LEFT JOIN sales AS s

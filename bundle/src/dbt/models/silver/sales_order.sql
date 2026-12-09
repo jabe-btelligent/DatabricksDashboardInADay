@@ -1,18 +1,3 @@
--- Silver: sales_order (business object)
--- One row per completed order from BOTH sales channels:
---   * café receipts from the POS system   (voided receipts are removed)
---   * online orders from the web shop     (cancelled orders are removed)
--- The two sources have different structures and codes, so we map them to one common
--- shape and stack them with UNION ALL.
---
--- dbt variant – materialization: incremental (MERGE), the same three steps as the plain SQL file:
---   1. The model contract in _silver.yml defines the table: column types, NOT NULL and the
---      (informational) primary key; the config below adds automatic liquid clustering.
---   2. dbt runs the SELECT below into a temporary view – the same query as in the pipeline.
---   3. dbt generates the MERGE from the config: unique_key is the ON condition, matched_condition
---      updates only changed rows, not_matched_by_source_action deletes rows that disappeared.
---   There is no is_incremental() filter: the source is a full extract, so the query always
---   returns the complete result and MERGE works out the differences.
 
 {{
     config(
@@ -33,13 +18,20 @@
             't.voucher_code    IS DISTINCT FROM s.voucher_code',
             't.ship_to_city    IS DISTINCT FROM s.ship_to_city'
         ] | join(' OR '),
-        not_matched_by_source_action='delete',
         auto_liquid_cluster=true,
         on_schema_change='fail'
     )
 }}
 
-WITH pos AS (
+WITH pos_transactions AS (
+    SELECT *
+    FROM {{ ref('pos_transactions') }}
+),
+web_orders AS (
+    SELECT *
+    FROM {{ ref('web_orders') }}
+),
+pos AS (
     SELECT
         transaction_id                                  AS order_id,
         'In-store'                                      AS sales_channel,
@@ -52,7 +44,7 @@ WITH pos AS (
         CAST(cashier_id AS INT)                         AS cashier_id,
         CAST(NULL AS STRING)                            AS voucher_code,
         CAST(NULL AS STRING)                            AS ship_to_city
-    FROM {{ ref('pos_transactions') }}
+    FROM pos_transactions
     WHERE status_code = 'C'                 -- C = completed, V = voided
 ),
 web AS (
@@ -68,7 +60,7 @@ web AS (
         CAST(NULL AS INT)                               AS cashier_id,
         voucher_code,
         shipping.city                                   AS ship_to_city
-    FROM {{ ref('web_orders') }}
+    FROM web_orders
     WHERE status <> 'cancelled'
 ),
 all_orders AS (
@@ -89,3 +81,7 @@ SELECT
     voucher_code,
     ship_to_city
 FROM all_orders
+{% if is_incremental() %}
+-- incremental runs: only the orders of the last 3 days (see the comment above)
+WHERE CAST(order_ts AS DATE) >= DATE_SUB(CURRENT_DATE(), 3)
+{% endif %}

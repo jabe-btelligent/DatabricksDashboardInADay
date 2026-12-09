@@ -1,0 +1,53 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+
+unit_tests:
+  - name: sales_order_line_combines_pos_lines_and_web_items
+    description: >-
+      POS lines are taken as they are; the items array of a web order becomes one line per item,
+      numbered from 1 (POSEXPLODE). Lines of orders that are not completed orders (voided receipt
+      P-2, cancelled web order W-2) and lines with an unknown SKU are dropped. A missing discount
+      becomes 0. The expected rows are what the MERGE receives – not the final table.
+    model: sales_order_line
+    overrides:
+      macros:
+        # dbt asks every unit test of an incremental model to choose a mode. We test full
+        # refresh (all orders): the date filter of incremental runs is relative to today
+        # (last 3 days), so fixed fixture dates cannot test it.
+        is_incremental: false
+    given:
+      - input: ref('pos_transaction_lines')
+        rows:
+          - {transaction_id: 'P-1', line_no: 1, sku: 'SB-0102', quantity: 2, unit_price: 4.20, discount_amount: null}
+          - {transaction_id: 'P-1', line_no: 2, sku: 'SB-0201', quantity: 1, unit_price: 2.90, discount_amount: 0.50}
+          - {transaction_id: 'P-1', line_no: 3, sku: 'SB-XXXX', quantity: 1, unit_price: 9.99, discount_amount: null}
+          - {transaction_id: 'P-2', line_no: 1, sku: 'SB-0101', quantity: 1, unit_price: 2.60, discount_amount: null}
+      - input: ref('web_orders')
+        # items is an array of structs: dbt's rows format only takes simple column types, so this
+        # fixture is a SQL query (format: sql). It only needs the columns the model reads.
+        format: sql
+        rows: |
+          SELECT 'W-1' AS order_id,
+                 ARRAY(NAMED_STRUCT('discount', 1.42D, 'qty', 1L, 'sku', 'SB-9005', 'unit_price', 14.20D),
+                       NAMED_STRUCT('discount', CAST(NULL AS DOUBLE), 'qty', 2L, 'sku', 'SB-9001', 'unit_price', 12.90D)) AS items
+          UNION ALL
+          SELECT 'W-2' AS order_id,
+                 ARRAY(NAMED_STRUCT('discount', CAST(NULL AS DOUBLE), 'qty', 1L, 'sku', 'SB-9002', 'unit_price', 13.50D)) AS items
+      - input: ref('sales_order')
+        rows:
+          - {order_id: 'P-1'}
+          - {order_id: 'W-1'}
+      - input: ref('product')
+        rows:
+          - {product_id: 101, sku: 'SB-0101'}
+          - {product_id: 102, sku: 'SB-0102'}
+          - {product_id: 201, sku: 'SB-0201'}
+          - {product_id: 9001, sku: 'SB-9001'}
+          - {product_id: 9002, sku: 'SB-9002'}
+          - {product_id: 9005, sku: 'SB-9005'}
+    expect:
+      rows:
+        - {order_id: 'P-1', line_no: 1, product_id: 102, sku: 'SB-0102', quantity: 2, unit_price_eur: 4.20, discount_eur: 0.00}
+        - {order_id: 'P-1', line_no: 2, product_id: 201, sku: 'SB-0201', quantity: 1, unit_price_eur: 2.90, discount_eur: 0.50}
+        - {order_id: 'W-1', line_no: 1, product_id: 9005, sku: 'SB-9005', quantity: 1, unit_price_eur: 14.20, discount_eur: 1.42}
+        - {order_id: 'W-1', line_no: 2, product_id: 9001, sku: 'SB-9001', quantity: 2, unit_price_eur: 12.90, discount_eur: 0.00}

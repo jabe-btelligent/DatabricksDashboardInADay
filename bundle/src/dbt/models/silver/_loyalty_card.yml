@@ -1,0 +1,3 @@
+models:
+  - name: loyalty_card
+    description: 'Loyalty program cards (one row per card). A customer can have several cards over time.'

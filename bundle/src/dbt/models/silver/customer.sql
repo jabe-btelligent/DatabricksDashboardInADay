@@ -11,9 +11,17 @@
 
 {{ config(materialized='table') }}
 
-WITH crm_latest AS (
+WITH crm_customers AS (
     SELECT *
     FROM {{ ref('crm_customers') }}
+),
+web_accounts AS (
+    SELECT *
+    FROM {{ ref('web_accounts') }}
+),
+crm_latest AS (
+    SELECT *
+    FROM crm_customers
     QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1
 ),
 crm AS (
@@ -39,7 +47,7 @@ web AS (
         city,
         CAST(created_at AS TIMESTAMP)                AS web_created_at,
         CAST(newsletter_opt_in AS BOOLEAN)           AS newsletter_opt_in
-    FROM {{ ref('web_accounts') }}
+    FROM web_accounts
 )
 SELECT
     COALESCE(crm.crm_customer_id, web.web_account_id)    AS customer_id,

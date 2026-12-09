@@ -1,0 +1,3 @@
+models:
+  - name: web_orders
+    description: 'Raw web shop orders as nested JSON: one document per order with an array of items.'

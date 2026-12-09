@@ -5,11 +5,19 @@
 -- dbt variant – materialization: table, full rebuild (default of the gold folder in dbt_project.yml).
 --   Dashboards read the dimensions all the time, so they are stored as tables.
 
-WITH bounds AS (
+WITH sales_order AS (
+    SELECT *
+    FROM {{ ref('sales_order') }}
+),
+public_holiday AS (
+    SELECT *
+    FROM {{ ref('public_holiday') }}
+),
+bounds AS (
     SELECT
         MAKE_DATE(YEAR(MIN(order_date)), 1, 1)   AS first_day,
         MAKE_DATE(YEAR(MAX(order_date)), 12, 31) AS last_day
-    FROM {{ ref('sales_order') }}
+    FROM sales_order
 ),
 calendar AS (
     SELECT EXPLODE(SEQUENCE(first_day, last_day, INTERVAL 1 DAY)) AS date
@@ -34,5 +42,5 @@ SELECT
     h.holiday_date IS NOT NULL                    AS is_public_holiday,
     h.holiday_name
 FROM calendar AS c
-LEFT JOIN {{ ref('public_holiday') }} AS h
+LEFT JOIN public_holiday AS h
     ON c.date = h.holiday_date

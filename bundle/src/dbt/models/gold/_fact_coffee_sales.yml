@@ -1,42 +1,7 @@
-# Gold models: descriptions, tests and the contract of the fact table.
-# Data tests return the violating rows; dbt build fails when a test finds any.
+# The contract fixes column names, types and constraints – dbt refuses to build the model
+# when its query returns something else (step 1 of the plain SQL MERGE file).
 
 models:
-  - name: dim_customer
-    columns:
-      - name: customer_key
-        data_tests:
-          - unique
-          - not_null
-
-  - name: dim_date
-    description: 'Calendar dimension: one row per day covering all years with sales, incl. German public holidays.'
-    columns:
-      - name: date_key
-        data_tests:
-          - unique
-          - not_null
-
-  - name: dim_product
-    description: 'Product dimension with flattened category hierarchy and current list price / cost (EUR).'
-    columns:
-      - name: product_key
-        data_tests:
-          - unique
-          - not_null
-      - name: vat_rate
-        data_tests:
-          - accepted_values:
-              arguments: {values: [0.07, 0.19], quote: false}
-
-  - name: dim_store
-    description: 'Store dimension: five cafés in German cities and the online shop, incl. manager and head count.'
-    columns:
-      - name: store_key
-        data_tests:
-          - unique
-          - not_null
-
   - name: fact_coffee_sales
     description: 'Sales fact: one row per order line (café receipts and online orders), amounts in EUR.'
     config:
@@ -46,6 +11,26 @@ models:
       - type: primary_key
         name: fact_coffee_sales_dbt_pk
         columns: [order_id, order_line_no]
+    data_tests:
+      # One row per order line (the primary key order_id + order_line_no is unique).
+      - dbt_utils.unique_combination_of_columns:
+          name: fact_coffee_sales_one_row_per_order_line
+          arguments:
+            combination_of_columns: [order_id, order_line_no]
+      # Net revenue + VAT = gross revenue on every order line.
+      - dbt_utils.expression_is_true:
+          name: fact_coffee_sales_net_plus_vat_equals_gross
+          arguments:
+            expression: net_revenue_eur + vat_eur = gross_revenue_eur
+      # Warning only: the POS system delivers a few receipt lines with a negative quantity.
+      # They are reported but do not fail the build (the [SDP] deep dive drops them with an
+      # expectation).
+      - dbt_utils.expression_is_true:
+          name: fact_coffee_sales_positive_quantities
+          arguments:
+            expression: quantity_sold > 0
+          config:
+            severity: warn
     columns:
       - name: date_key
         data_type: int

@@ -5,6 +5,10 @@
 -- dbt variant – materialization: view (default of the silver folder in dbt_project.yml).
 --   Small master data: a view stores nothing and is always up to date.
 
+WITH erp_products AS (
+    SELECT *
+    FROM {{ ref('erp_products') }}
+)
 SELECT
     CAST(product_id AS INT)                                        AS product_id,
     sku,
@@ -16,4 +20,4 @@ SELECT
     DECODE(status_code, 'A', 'Active', 'D', 'Discontinued', 'Unknown') AS product_status,
     CAST(DECODE(tax_class, 'S', 0.19, 'R', 0.07) AS DECIMAL(4, 2)) AS vat_rate,
     CAST(launched_on AS DATE)                                      AS launched_on
-FROM {{ ref('erp_products') }}
+FROM erp_products

@@ -1,0 +1,56 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+# The fixture uses the real price change of the Single Espresso (product 101) on 2025-09-01:
+# cost of goods 0.40 EUR until 2025-08-31, 0.45 EUR from then on.
+
+unit_tests:
+  - name: fact_coffee_sales_resolves_customers_prices_and_vat
+    description: >-
+      Customer: a loyalty card (P-1) and a web account (W-1) both lead to customer 1001; no
+      card (P-2) or an unknown card (P-3) make the sale a guest sale (-1).
+      Cost of goods: the price valid on the order date is used – P-1 on the last day of the old
+      price, P-2 and P-3 on the first day of the new one.
+      Revenue: gross = quantity x unit price - discount; net and VAT are split with the VAT rate
+      of the product (19 % for drinks, 7 % for beans) and always add up to gross.
+    model: fact_coffee_sales
+    overrides:
+      macros:
+        # dbt asks every unit test of an incremental model to choose a mode. We test full
+        # refresh (all orders): the date filter of incremental runs is relative to today
+        # (last 3 days), so fixed fixture dates cannot test it.
+        is_incremental: false
+    given:
+      - input: ref('sales_order_line')
+        rows:
+          - {order_id: 'P-1', line_no: 1, product_id: 101, quantity: 2, unit_price_eur: 2.40, discount_eur: 0.00}
+          - {order_id: 'P-2', line_no: 1, product_id: 101, quantity: 3, unit_price_eur: 2.60, discount_eur: 0.50}
+          - {order_id: 'P-3', line_no: 1, product_id: 101, quantity: 1, unit_price_eur: 2.60, discount_eur: 0.00}
+          - {order_id: 'W-1', line_no: 1, product_id: 9001, quantity: 2, unit_price_eur: 12.90, discount_eur: 1.42}
+      - input: ref('sales_order')
+        rows:
+          - {order_id: 'P-1', sales_channel: 'In-store', store_id: 1, order_date: '2025-08-31', loyalty_card_no: 'LC-1', web_account_id: null, payment_method: 'Girocard'}
+          - {order_id: 'P-2', sales_channel: 'In-store', store_id: 2, order_date: '2025-09-01', loyalty_card_no: null, web_account_id: null, payment_method: 'Cash'}
+          - {order_id: 'P-3', sales_channel: 'In-store', store_id: 3, order_date: '2025-09-01', loyalty_card_no: 'LC-999', web_account_id: null, payment_method: 'Cash'}
+          - {order_id: 'W-1', sales_channel: 'Online', store_id: 6, order_date: '2025-09-02', loyalty_card_no: null, web_account_id: 7, payment_method: 'PayPal'}
+      - input: ref('product')
+        rows:
+          - {product_id: 101, vat_rate: 0.19}
+          - {product_id: 9001, vat_rate: 0.07}
+      - input: ref('loyalty_card')
+        rows:
+          - {card_no: 'LC-1', customer_id: 1001}
+      - input: ref('customer')
+        rows:
+          - {customer_id: 1001, web_account_id: 7}
+          - {customer_id: 1002, web_account_id: null}
+      - input: ref('product_price')
+        rows:
+          - {product_id: 101, valid_from: '2013-04-02', valid_to: '2025-08-31', cost_of_goods_eur: 0.40}
+          - {product_id: 101, valid_from: '2025-09-01', valid_to: null, cost_of_goods_eur: 0.45}
+          - {product_id: 9001, valid_from: '2019-01-01', valid_to: null, cost_of_goods_eur: 6.10}
+    expect:
+      rows:
+        - {order_id: 'P-1', order_line_no: 1, date_key: 20250831, store_key: 1, customer_key: 1001, quantity_sold: 2, gross_revenue_eur: 4.80, net_revenue_eur: 4.03, vat_eur: 0.77, cost_of_goods_eur: 0.80}
+        - {order_id: 'P-2', order_line_no: 1, date_key: 20250901, store_key: 2, customer_key: -1, quantity_sold: 3, gross_revenue_eur: 7.30, net_revenue_eur: 6.13, vat_eur: 1.17, cost_of_goods_eur: 1.35}
+        - {order_id: 'P-3', order_line_no: 1, date_key: 20250901, store_key: 3, customer_key: -1, quantity_sold: 1, gross_revenue_eur: 2.60, net_revenue_eur: 2.18, vat_eur: 0.42, cost_of_goods_eur: 0.45}
+        - {order_id: 'W-1', order_line_no: 1, date_key: 20250902, store_key: 6, customer_key: 1001, quantity_sold: 2, gross_revenue_eur: 24.38, net_revenue_eur: 22.79, vat_eur: 1.59, cost_of_goods_eur: 12.20}
