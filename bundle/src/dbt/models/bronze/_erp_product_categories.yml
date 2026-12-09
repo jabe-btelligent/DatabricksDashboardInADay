@@ -1,0 +1,3 @@
+models:
+  - name: erp_product_categories
+    description: 'Raw product category tree (parent/child).'

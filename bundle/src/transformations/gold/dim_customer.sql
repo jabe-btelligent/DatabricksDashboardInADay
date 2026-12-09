@@ -2,7 +2,7 @@
 -- One row per customer, enriched with behaviour from the sales fact:
 --   * the customer's current loyalty card (QUALIFY: latest active card)
 --   * order counts per channel in one pass (COUNT ... FILTER (WHERE ...))
---   * favourite store (MAX_BY: the store with the most orders)
+--   * favourite store (MAX_BY: the store with the most orders, ties broken deterministically)
 --   * segments derived with CASE
 -- Plus one extra "unknown member" row (-1, Guest) for orders without a known customer.
 
@@ -34,7 +34,9 @@ store_orders AS (
     GROUP BY customer_key, store_key
 ),
 favourite_store AS (
-    SELECT customer_key, MAX_BY(store_key, orders) AS favourite_store_key
+    -- most orders wins; on a tie the higher store key wins (STRUCT values compare field by
+    -- field). Without the tie-break MAX_BY may return a different store on every run.
+    SELECT customer_key, MAX_BY(store_key, STRUCT(orders, store_key)) AS favourite_store_key
     FROM store_orders
     GROUP BY customer_key
 )

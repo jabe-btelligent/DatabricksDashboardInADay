@@ -1,0 +1,12 @@
+models:
+  - name: dim_product
+    description: 'Product dimension with flattened category hierarchy and current list price / cost (EUR).'
+    columns:
+      - name: product_key
+        data_tests:
+          - unique
+          - not_null
+      - name: vat_rate
+        data_tests:
+          - accepted_values:
+              arguments: {values: [0.07, 0.19], quote: false}

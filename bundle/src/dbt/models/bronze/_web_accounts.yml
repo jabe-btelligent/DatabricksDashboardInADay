@@ -1,0 +1,3 @@
+models:
+  - name: web_accounts
+    description: 'Raw web shop customer accounts.'

@@ -10,3 +10,9 @@ scratch/**
 **/!explorations/README.md
 .DS_Store
 .isaac/
+bundle/src/dbt/target/
+bundle/src/dbt/logs/
+bundle/src/dbt/dbt_packages/
+bundle/src/dbt/.user.yml
+# local dbt connection (may contain a token); the job uses bundle/src/dbt/deployment/profiles.yml
+bundle/src/dbt/profiles.yml

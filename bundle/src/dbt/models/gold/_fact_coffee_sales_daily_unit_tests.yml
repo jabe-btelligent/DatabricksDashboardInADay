@@ -1,0 +1,66 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+
+unit_tests:
+  - name: fact_coffee_sales_daily_has_a_row_for_every_day_store_and_category
+    description: >-
+      Sales exist from 2025-08-31 to 2025-09-03, so only these days get rows (not 08-30 or
+      09-04). Every day has a row for every category the store offers (the coverage), with
+      zeros on days without sales: the café (store 1) offers Drink, and Food from 2025-09-02
+      (launch of product 102); the online shop (store 6) offers Beans. The café does not offer
+      Beans: product 103 is discontinued (its one sale is kept anyway) and product 104 is not
+      launched yet. Store 5 opens on 2025-09-01. 2025-09-02 is a public holiday: the cafés are
+      closed and get no rows, the online shop keeps its row. The three Drink lines of store 1
+      on 2025-09-01 (two products) become one row with summed-up measures.
+    model: fact_coffee_sales_daily
+    overrides:
+      macros:
+        # dbt asks every unit test of an incremental model to choose a mode. We test full
+        # refresh: the date filter of incremental runs is relative to today (last 3 days), so
+        # fixed fixture dates cannot test it.
+        is_incremental: false
+    given:
+      - input: ref('fact_coffee_sales')
+        rows:
+          - {date_key: 20250831, store_key: 1, product_key: 101, sales_channel: 'In-store', quantity_sold: 2, gross_revenue_eur: 4.80, net_revenue_eur: 4.03, vat_eur: 0.77, discount_eur: 0.00, cost_of_goods_eur: 0.80}
+          - {date_key: 20250901, store_key: 1, product_key: 101, sales_channel: 'In-store', quantity_sold: 3, gross_revenue_eur: 7.30, net_revenue_eur: 6.13, vat_eur: 1.17, discount_eur: 0.50, cost_of_goods_eur: 1.35}
+          - {date_key: 20250901, store_key: 1, product_key: 101, sales_channel: 'In-store', quantity_sold: 1, gross_revenue_eur: 2.60, net_revenue_eur: 2.18, vat_eur: 0.42, discount_eur: 0.00, cost_of_goods_eur: 0.45}
+          - {date_key: 20250901, store_key: 1, product_key: 105, sales_channel: 'In-store', quantity_sold: 1, gross_revenue_eur: 3.50, net_revenue_eur: 2.94, vat_eur: 0.56, discount_eur: 0.00, cost_of_goods_eur: 0.70}
+          - {date_key: 20250901, store_key: 1, product_key: 103, sales_channel: 'In-store', quantity_sold: 1, gross_revenue_eur: 3.00, net_revenue_eur: 2.52, vat_eur: 0.48, discount_eur: 0.00, cost_of_goods_eur: 1.00}
+          - {date_key: 20250902, store_key: 6, product_key: 9001, sales_channel: 'Online', quantity_sold: 2, gross_revenue_eur: 24.38, net_revenue_eur: 22.79, vat_eur: 1.59, discount_eur: 1.42, cost_of_goods_eur: 12.20}
+          - {date_key: 20250903, store_key: 1, product_key: 102, sales_channel: 'In-store', quantity_sold: 1, gross_revenue_eur: 3.20, net_revenue_eur: 2.69, vat_eur: 0.51, discount_eur: 0.00, cost_of_goods_eur: 0.90}
+      - input: ref('dim_date')
+        rows:
+          - {date_key: 20250830, date: '2025-08-30', is_public_holiday: false}
+          - {date_key: 20250831, date: '2025-08-31', is_public_holiday: false}
+          - {date_key: 20250901, date: '2025-09-01', is_public_holiday: false}
+          - {date_key: 20250902, date: '2025-09-02', is_public_holiday: true}
+          - {date_key: 20250903, date: '2025-09-03', is_public_holiday: false}
+          - {date_key: 20250904, date: '2025-09-04', is_public_holiday: false}
+      - input: ref('dim_store')
+        rows:
+          - {store_key: 1, is_online: false, opened_on: '2013-04-02'}
+          - {store_key: 5, is_online: false, opened_on: '2025-09-01'}
+          - {store_key: 6, is_online: true, opened_on: '2021-01-01'}
+      - input: ref('dim_product')
+        rows:
+          - {product_key: 101, product_category: 'Drink', available_in_store: true, available_online: false, product_status: 'Active', launched_on: '2013-04-02'}
+          - {product_key: 105, product_category: 'Drink', available_in_store: true, available_online: false, product_status: 'Active', launched_on: '2018-03-01'}
+          - {product_key: 102, product_category: 'Food', available_in_store: true, available_online: false, product_status: 'Active', launched_on: '2025-09-02'}
+          - {product_key: 103, product_category: 'Beans', available_in_store: true, available_online: false, product_status: 'Discontinued', launched_on: '2019-09-01'}
+          - {product_key: 104, product_category: 'Beans', available_in_store: true, available_online: false, product_status: 'Active', launched_on: '2027-01-06'}
+          - {product_key: 9001, product_category: 'Beans', available_in_store: false, available_online: true, product_status: 'Active', launched_on: '2020-11-01'}
+    expect:
+      rows:
+        - {date_key: 20250831, store_key: 1, product_category: 'Drink', sales_channel: 'In-store', order_line_count: 1, quantity_sold: 2, gross_revenue_eur: 4.80, net_revenue_eur: 4.03, vat_eur: 0.77, discount_eur: 0.00, cost_of_goods_eur: 0.80}
+        - {date_key: 20250831, store_key: 6, product_category: 'Beans', sales_channel: 'Online', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250901, store_key: 1, product_category: 'Drink', sales_channel: 'In-store', order_line_count: 3, quantity_sold: 5, gross_revenue_eur: 13.40, net_revenue_eur: 11.25, vat_eur: 2.15, discount_eur: 0.50, cost_of_goods_eur: 2.50}
+        - {date_key: 20250901, store_key: 1, product_category: 'Beans', sales_channel: 'In-store', order_line_count: 1, quantity_sold: 1, gross_revenue_eur: 3.00, net_revenue_eur: 2.52, vat_eur: 0.48, discount_eur: 0.00, cost_of_goods_eur: 1.00}
+        - {date_key: 20250901, store_key: 5, product_category: 'Drink', sales_channel: 'In-store', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250901, store_key: 6, product_category: 'Beans', sales_channel: 'Online', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250902, store_key: 6, product_category: 'Beans', sales_channel: 'Online', order_line_count: 1, quantity_sold: 2, gross_revenue_eur: 24.38, net_revenue_eur: 22.79, vat_eur: 1.59, discount_eur: 1.42, cost_of_goods_eur: 12.20}
+        - {date_key: 20250903, store_key: 1, product_category: 'Drink', sales_channel: 'In-store', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250903, store_key: 1, product_category: 'Food', sales_channel: 'In-store', order_line_count: 1, quantity_sold: 1, gross_revenue_eur: 3.20, net_revenue_eur: 2.69, vat_eur: 0.51, discount_eur: 0.00, cost_of_goods_eur: 0.90}
+        - {date_key: 20250903, store_key: 5, product_category: 'Drink', sales_channel: 'In-store', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250903, store_key: 5, product_category: 'Food', sales_channel: 'In-store', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}
+        - {date_key: 20250903, store_key: 6, product_category: 'Beans', sales_channel: 'Online', order_line_count: 0, quantity_sold: 0, gross_revenue_eur: 0.00, net_revenue_eur: 0.00, vat_eur: 0.00, discount_eur: 0.00, cost_of_goods_eur: 0.00}

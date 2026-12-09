@@ -1,0 +1,3 @@
+models:
+  - name: employee
+    description: 'Employees incl. their manager (org chart). store_id is NULL for head-office staff.'

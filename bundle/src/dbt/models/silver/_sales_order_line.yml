@@ -1,0 +1,37 @@
+# The contract fixes column names, types and constraints – dbt refuses to build the model
+# when its query returns something else (step 1 of the plain SQL MERGE file).
+
+models:
+  - name: sales_order_line
+    description: 'Order lines of all channels (café receipt lines and exploded web order items), one row per product and order.'
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        name: sales_order_line_dbt_pk
+        columns: [order_id, line_no]
+    data_tests:
+      # One row per order line (the primary key order_id + line_no is unique).
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, line_no]
+    columns:
+      - name: order_id
+        data_type: string
+        constraints:
+          - type: not_null
+      - name: line_no
+        data_type: int
+        constraints:
+          - type: not_null
+      - name: product_id
+        data_type: int
+      - name: sku
+        data_type: string
+      - name: quantity
+        data_type: int
+      - name: unit_price_eur
+        data_type: decimal(10,2)
+      - name: discount_eur
+        data_type: decimal(12,2)

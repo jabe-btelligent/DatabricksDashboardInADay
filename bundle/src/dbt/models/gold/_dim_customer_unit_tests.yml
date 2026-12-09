@@ -1,0 +1,57 @@
+# Unit tests: hand-made input rows ("fixtures") and the rows the model must return for them.
+# Run them with: dbt test --select "test_type:unit"
+
+unit_tests:
+  - name: dim_customer_segments_customers_and_picks_favourite_store
+    description: >-
+      Anna (1001) has 5 orders – one of them with two lines, which still counts once – in two
+      cafés and online: Occasional and Omnichannel. Store 1 and store 2 have two orders each, so
+      the tie-break picks the higher store key 2. Her newer Gold card was cancelled, so her
+      active Bronze card counts. Ben (1002) has not bought anything yet. Carl (1003) has exactly
+      10 orders, the threshold for Regular, and only a cancelled card. The guest sale (-1) is
+      ignored, and the fixed Guest row is always added.
+    model: dim_customer
+    given:
+      - input: ref('customer')
+        rows:
+          - {customer_id: 1001, is_home_barista: true, city: 'Berlin', gender: 'Female', source_systems: 'CRM + Webshop', registered_at: '2020-11-20 18:30:00'}
+          - {customer_id: 1002, is_home_barista: false, city: 'Köln', gender: 'Unknown', source_systems: 'CRM', registered_at: '2022-01-10 08:00:00'}
+          - {customer_id: 1003, is_home_barista: false, city: 'Hamburg', gender: 'Male', source_systems: 'CRM', registered_at: '2019-06-01 09:00:00'}
+      - input: ref('loyalty_card')
+        rows:
+          - {card_no: 'LC-1', customer_id: 1001, loyalty_tier: 'Bronze', enrolled_on: '2021-01-01', is_active: true}
+          - {card_no: 'LC-2', customer_id: 1001, loyalty_tier: 'Gold', enrolled_on: '2024-01-01', is_active: false}
+          - {card_no: 'LC-3', customer_id: 1003, loyalty_tier: 'Silver', enrolled_on: '2023-02-01', is_active: false}
+      - input: ref('fact_coffee_sales')
+        rows:
+          - {customer_key: 1001, store_key: 1, order_id: 'O-1', order_line_no: 1, sales_channel: 'In-store', date_key: 20250110}
+          - {customer_key: 1001, store_key: 1, order_id: 'O-1', order_line_no: 2, sales_channel: 'In-store', date_key: 20250110}
+          - {customer_key: 1001, store_key: 1, order_id: 'O-2', order_line_no: 1, sales_channel: 'In-store', date_key: 20250111}
+          - {customer_key: 1001, store_key: 2, order_id: 'O-3', order_line_no: 1, sales_channel: 'In-store', date_key: 20250112}
+          - {customer_key: 1001, store_key: 2, order_id: 'O-4', order_line_no: 1, sales_channel: 'In-store', date_key: 20250113}
+          - {customer_key: 1001, store_key: 6, order_id: 'O-5', order_line_no: 1, sales_channel: 'Online', date_key: 20250114}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-01', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-02', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-03', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-04', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-05', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-06', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-07', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-08', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-09', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: 1003, store_key: 3, order_id: 'C-10', order_line_no: 1, sales_channel: 'In-store', date_key: 20250115}
+          - {customer_key: -1, store_key: 4, order_id: 'G-1', order_line_no: 1, sales_channel: 'In-store', date_key: 20250110}
+      - input: ref('dim_date')
+        rows:
+          - {date_key: 20250110, date: '2025-01-10'}
+          - {date_key: 20250111, date: '2025-01-11'}
+          - {date_key: 20250112, date: '2025-01-12'}
+          - {date_key: 20250113, date: '2025-01-13'}
+          - {date_key: 20250114, date: '2025-01-14'}
+          - {date_key: 20250115, date: '2025-01-15'}
+    expect:
+      rows:
+        - {customer_key: 1001, loyalty_segment: 'Occasional', channel_preference: 'Omnichannel', loyalty_tier: 'Bronze', is_loyalty_member: true, total_orders: 5, favourite_store_key: 2, first_purchase_date: '2025-01-10', last_purchase_date: '2025-01-14'}
+        - {customer_key: 1002, loyalty_segment: 'Prospect', channel_preference: 'No purchases yet', loyalty_tier: 'No membership', is_loyalty_member: false, total_orders: 0, favourite_store_key: null, first_purchase_date: null, last_purchase_date: null}
+        - {customer_key: 1003, loyalty_segment: 'Regular', channel_preference: 'In-store', loyalty_tier: 'Silver', is_loyalty_member: false, total_orders: 10, favourite_store_key: 3, first_purchase_date: '2025-01-15', last_purchase_date: '2025-01-15'}
+        - {customer_key: -1, loyalty_segment: 'Guest', channel_preference: 'Unknown', loyalty_tier: 'No membership', is_loyalty_member: false, total_orders: 0, favourite_store_key: null, first_purchase_date: null, last_purchase_date: null}

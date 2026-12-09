@@ -1,0 +1,32 @@
+# dbt variant of the Sunny Bay pipeline (dbt Core 2). Every model writes an object with the
+# suffix _dbt (see macros/generate_alias_name.sql) into the schema of its folder.
+name: sunny_bay
+version: "1.0.0"
+profile: sunny_bay
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "logs", "dbt_packages"]
+
+# Default for local runs – the job passes its parameters with --vars
+# (catalog and warehouse_id are used in profiles.yml).
+vars:
+  raw_path: /Volumes/sunny_bay_germany/bronze/raw/
+
+# Materializations per folder. Models with a different materialization override it in their
+# config block (silver/customer: table; sales_order, sales_order_line, fact_coffee_sales,
+# fact_coffee_sales_daily: incremental).
+models:
+  sunny_bay:
+    +persist_docs:
+      relation: true          # write the model description as table comment
+    bronze:
+      +schema: bronze
+      +materialized: table
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table

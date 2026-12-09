@@ -1,0 +1,78 @@
+# The contract fixes column names, types and constraints – dbt refuses to build the model
+# when its query returns something else (step 1 of the plain SQL MERGE file).
+
+models:
+  - name: fact_coffee_sales
+    description: 'Sales fact: one row per order line (café receipts and online orders), amounts in EUR.'
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        name: fact_coffee_sales_dbt_pk
+        columns: [order_id, order_line_no]
+    data_tests:
+      # One row per order line (the primary key order_id + order_line_no is unique).
+      - dbt_utils.unique_combination_of_columns:
+          name: fact_coffee_sales_one_row_per_order_line
+          arguments:
+            combination_of_columns: [order_id, order_line_no]
+      # Net revenue + VAT = gross revenue on every order line.
+      - dbt_utils.expression_is_true:
+          name: fact_coffee_sales_net_plus_vat_equals_gross
+          arguments:
+            expression: net_revenue_eur + vat_eur = gross_revenue_eur
+      # Warning only: the POS system delivers a few receipt lines with a negative quantity.
+      # They are reported but do not fail the build (the [SDP] deep dive drops them with an
+      # expectation).
+      - dbt_utils.expression_is_true:
+          name: fact_coffee_sales_positive_quantities
+          arguments:
+            expression: quantity_sold > 0
+          config:
+            severity: warn
+    columns:
+      - name: date_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: store_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_key}
+      - name: product_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_key}
+      - name: customer_key
+        data_type: int
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: order_id
+        data_type: string
+        constraints:
+          - type: not_null
+      - name: order_line_no
+        data_type: int
+        constraints:
+          - type: not_null
+      - name: sales_channel
+        data_type: string
+      - name: payment_method
+        data_type: string
+      - name: quantity_sold
+        data_type: int
+      - name: gross_revenue_eur
+        data_type: decimal(23,2)
+      - name: net_revenue_eur
+        data_type: decimal(26,2)
+      - name: vat_eur
+        data_type: decimal(27,2)
+      - name: discount_eur
+        data_type: decimal(12,2)
+      - name: cost_of_goods_eur
+        data_type: decimal(22,2)

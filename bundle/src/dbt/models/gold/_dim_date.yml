@@ -1,0 +1,8 @@
+models:
+  - name: dim_date
+    description: 'Calendar dimension: one row per day covering all years with sales, incl. German public holidays.'
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - not_null

@@ -1,0 +1,201 @@
+# Plain SQL variant of the Sunny Bay pipeline: one SQL file per object (bundle/src/sql), run on a
+# SQL warehouse. Every object gets the suffix _sql. Unlike the pipeline, the task dependencies
+# below are maintained by hand – they mirror the tables each file reads.
+# Run it on demand, after the setup job has generated the raw files.
+
+resources:
+  jobs:
+    sunny_bay_germany_sql_job:
+      name: "Sunny Bay Germany - SQL Variant"
+      description: "Plain SQL implementation of the Sunny Bay pipeline (objects with suffix _sql), one SQL file task per object."
+      tags:
+        project: sunny_bay_germany
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: raw_path
+          default: /Volumes/${var.catalog}/bronze/raw/${var.prefix}
+      tasks:
+        - task_key: bronze_crm_customers
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/crm_customers.sql
+        - task_key: bronze_crm_loyalty_cards
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/crm_loyalty_cards.sql
+        - task_key: bronze_erp_product_categories
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/erp_product_categories.sql
+        - task_key: bronze_erp_product_prices
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/erp_product_prices.sql
+        - task_key: bronze_erp_products
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/erp_products.sql
+        - task_key: bronze_erp_stores
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/erp_stores.sql
+        - task_key: bronze_hr_employees
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/hr_employees.sql
+        - task_key: bronze_pos_transaction_lines
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/pos_transaction_lines.sql
+        - task_key: bronze_pos_transactions
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/pos_transactions.sql
+        - task_key: bronze_ref_public_holidays
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/ref_public_holidays.sql
+        - task_key: bronze_web_accounts
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/web_accounts.sql
+        - task_key: bronze_web_orders
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/bronze/web_orders.sql
+        - task_key: silver_customer
+          depends_on:
+            - task_key: bronze_crm_customers
+            - task_key: bronze_web_accounts
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/customer.sql
+        - task_key: silver_employee
+          depends_on:
+            - task_key: bronze_hr_employees
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/employee.sql
+        - task_key: silver_loyalty_card
+          depends_on:
+            - task_key: bronze_crm_loyalty_cards
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/loyalty_card.sql
+        - task_key: silver_product
+          depends_on:
+            - task_key: bronze_erp_products
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/product.sql
+        - task_key: silver_product_category
+          depends_on:
+            - task_key: bronze_erp_product_categories
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/product_category.sql
+        - task_key: silver_product_price
+          depends_on:
+            - task_key: bronze_erp_product_prices
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/product_price.sql
+        - task_key: silver_public_holiday
+          depends_on:
+            - task_key: bronze_ref_public_holidays
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/public_holiday.sql
+        - task_key: silver_sales_order
+          depends_on:
+            - task_key: bronze_pos_transactions
+            - task_key: bronze_web_orders
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/sales_order.sql
+        - task_key: silver_sales_order_line
+          depends_on:
+            - task_key: bronze_pos_transaction_lines
+            - task_key: bronze_web_orders
+            - task_key: silver_product
+            - task_key: silver_sales_order
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/sales_order_line.sql
+        - task_key: silver_store
+          depends_on:
+            - task_key: bronze_erp_stores
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/silver/store.sql
+        - task_key: gold_dim_customer
+          depends_on:
+            - task_key: gold_dim_date
+            - task_key: gold_fact_coffee_sales
+            - task_key: silver_customer
+            - task_key: silver_loyalty_card
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold/dim_customer.sql
+        - task_key: gold_dim_date
+          depends_on:
+            - task_key: silver_public_holiday
+            - task_key: silver_sales_order
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold/dim_date.sql
+        - task_key: gold_dim_product
+          depends_on:
+            - task_key: silver_product
+            - task_key: silver_product_category
+            - task_key: silver_product_price
+            - task_key: silver_sales_order_line
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold/dim_product.sql
+        - task_key: gold_dim_store
+          depends_on:
+            - task_key: silver_employee
+            - task_key: silver_store
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold/dim_store.sql
+        - task_key: gold_fact_coffee_sales
+          depends_on:
+            - task_key: silver_customer
+            - task_key: silver_loyalty_card
+            - task_key: silver_product
+            - task_key: silver_product_price
+            - task_key: silver_sales_order
+            - task_key: silver_sales_order_line
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/sql/gold/fact_coffee_sales.sql

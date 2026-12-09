@@ -1,0 +1,77 @@
+# The contract fixes column names, types and constraints – dbt refuses to build the model
+# when its query returns something else.
+
+models:
+  - name: fact_coffee_sales_daily
+    description: 'Daily sales (periodic snapshot): one row per day, store and product category the store offers, summed up from fact_coffee_sales (amounts in EUR). Days without sales have a row with zeros.'
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        name: fact_coffee_sales_daily_dbt_pk
+        columns: [date_key, store_key, product_category]
+    data_tests:
+      # One row per day, store and product category (the primary key is unique).
+      - dbt_utils.unique_combination_of_columns:
+          name: fact_coffee_sales_daily_one_row_per_day_store_category
+          arguments:
+            combination_of_columns: [date_key, store_key, product_category]
+      # Net revenue + VAT = gross revenue also holds for the sums.
+      - dbt_utils.expression_is_true:
+          name: fact_coffee_sales_daily_net_plus_vat_equals_gross
+          arguments:
+            expression: net_revenue_eur + vat_eur = gross_revenue_eur
+    # The measures are NOT NULL: a day without sales has zeros, not NULLs.
+    columns:
+      - name: date_key
+        data_type: int
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: store_key
+        data_type: int
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_store'), field: store_key}
+      - name: product_category
+        data_type: string
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_category}
+      - name: sales_channel
+        data_type: string
+      - name: order_line_count
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: quantity_sold
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: gross_revenue_eur
+        data_type: decimal(33,2)
+        constraints:
+          - type: not_null
+      - name: net_revenue_eur
+        data_type: decimal(36,2)
+        constraints:
+          - type: not_null
+      - name: vat_eur
+        data_type: decimal(37,2)
+        constraints:
+          - type: not_null
+      - name: discount_eur
+        data_type: decimal(22,2)
+        constraints:
+          - type: not_null
+      - name: cost_of_goods_eur
+        data_type: decimal(32,2)
+        constraints:
+          - type: not_null
